@@ -1,0 +1,31 @@
+CHIHEB DESIGNS - putting the site on the server
+================================================
+
+FOR THE PERSON WITH THE SERVER
+1. This is a static site. No PHP, no database, no build step.
+2. Put everything inside the "site" folder in the web root for
+   chihebdesigner.com. index.html must be at the top level, with the
+   "work" folder next to it.
+3. Make the server answer for both chihebdesigner.com and
+   www.chihebdesigner.com.
+4. Turn on HTTPS with a free Let's Encrypt certificate, after the domain
+   points to the server.
+5. .webp files should be sent as image/webp and .svg as image/svg+xml.
+   Most servers already do this. Gzip or Brotli for .js files helps, since
+   two of them are large.
+6. Send Chiheb the public IP address of the server.
+
+FOR CHIHEB, IN HOSTINGER
+1. Open Domains, choose chihebdesigner.com, then DNS / Nameservers.
+2. Edit the A record with the name "@" and put your friend's IP address.
+   If there is more than one A record for "@", keep only that one.
+   If there is an AAAA record for "@", delete it, unless your friend also
+   gives you an IPv6 address.
+3. For "www", use a CNAME record that points to chihebdesigner.com.
+4. DO NOT touch the MX and TXT records, or any other CNAME record. They
+   make hello@chihebdesigner.com work.
+5. Do not change the nameservers. That would stop the email too.
+6. Wait. It is often ready in an hour, but can take up to a day.
+
+Never send your Hostinger password to anyone. Your friend only needs the
+files, and you only need his IP address.

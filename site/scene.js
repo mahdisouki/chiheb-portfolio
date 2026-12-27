@@ -149,9 +149,9 @@ function frame(now) {
     writeWord(f, p, dt, T);
     title.style.transform = `translateZ(${cam + 500}px)`; title.style.opacity = 1 - ss(250, 760, cam + 500);
     cards.forEach((c, i) => {
-      const zz = (cam_ = cam) - 1500 - i * gap, side = i % 2 ? 1 : -1, near = ss(-900, 300, zz), on = zz > -3600 && zz < 700;
+      const zz = (cam_ = cam) - 1500 - i * gap, side = i % 2 ? 1 : -1, near = ss(-900, 300, zz), on = zz > -3600 && zz < 380;
       c.style.visibility = on && io ? 'visible' : 'hidden'; if (!on) return;
-      c.style.pointerEvents = p > FLY + HOLD + .029 ? 'auto' : 'none'; const x = side * vw * (tall ? .04 : .17), y = tall ? side * vh * .17 : (i % 3 - 1) * vh * .06;
+      c.style.pointerEvents = p > FLY + HOLD + .029 && zz < 200 && zz > -2300 ? 'auto' : 'none'; const x = side * vw * (tall ? .04 : .17), y = tall ? side * vh * .17 : (i % 3 - 1) * vh * .06;
       c.style.transform = `translate(-50%,-50%) translate3d(${x - mx * 18}px,${y - my * 12}px,${zz}px) rotateY(${-side * (tall ? 5 : 13) * (1 - near * .4)}deg)`;
       c.style.opacity = ss(FLY + HOLD + .0144, FLY + HOLD + .054, p) * (tall ? ss(-1700, -1000, zz) : ss(-3000, -1500, zz)) * (1 - ss(60, 380, zz)); c.style.zIndex = 50 - i; if (touch) c.classList.toggle('on', zz > -420);
     });

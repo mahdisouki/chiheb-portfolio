@@ -103,24 +103,30 @@ flip.onclick = () => { allT = allT ? 0 : 1; flip.setAttribute('aria-pressed', !!
 
 /* ---------- the word in the lens ---------- */
 // Each letter is drawn by a glowing tip, one after the other. It starts only when the glass is close, and undoes itself on the way back.
-const letters = [...document.querySelectorAll('#inside h2 path')].map(el => { const tip = el.cloneNode(); el.after(tip); for (const e of [el, tip]) e.setAttribute('pathLength', 1); tip.setAttribute('class', 'tip'); return { el, tip, x: el.getAttribute('transform').match(/[\d.]+/)[0] }; });
-let write = 0;
-function writeWord(f, p, dt, T) {
-  const go = f > .72; write = clamp(write + (go ? dt / 1.7 : -dt / .5)); if (p > FLY + HOLD * .8) write = Math.max(write, ss(FLY + HOLD * .8, FLY + HOLD, p));
+{ // DESIGN over THINKING, both lines the same width
+  const [a, b] = ['Design', 'Thinking'].map(t => window.lettering(t)), k = b.width / a.width, h = 444 * k + 40; $('#lens').innerHTML = `<svg class="big" viewBox="0 0 ${b.width} ${h + 444}" aria-hidden="true"><g fill="none" stroke="url(#wk)" stroke-width="64" stroke-linejoin="round"><g transform="scale(${k}) translate(0 -196)">${a.paths}</g><g transform="translate(0 ${h - 196})">${b.paths}</g></g></svg>`;
+}
+const cut = sel => [...document.querySelectorAll(sel)].map(el => { const tip = el.cloneNode(); el.after(tip); for (const e of [el, tip]) e.setAttribute('pathLength', 1); tip.setAttribute('class', 'tip'); return { el, tip, x: el.getAttribute('transform').match(/[\d.]+/)[0] }; });
+const makeWord = (letters, time) => { let write = 0; return (go, p, dt, T) => {
+  write = clamp(write + (go ? dt / time : -dt / .5)); if (p > FLY + HOLD * .8) write = Math.max(write, ss(FLY + HOLD * .8, FLY + HOLD, p));
   letters.forEach((l, i) => {
-    const a = i * .17, d = ss(a, a + .49, write), up = 1 - ss(a, a + .40, write), y = up * 90 + Math.sin(T * 1.5 - i * .75) * 9 * d;
+    const a = i * .51 / (letters.length - 1), d = ss(a, a + .49, write), up = 1 - ss(a, a + .40, write), y = up * 90 + Math.sin(T * 1.5 - i * .75) * 9 * d;
     l.el.style.strokeDasharray = '1 2'; l.el.style.strokeDashoffset = 1 - d; l.el.style.visibility = d > .002 ? 'visible' : 'hidden';
     l.tip.style.strokeDasharray = '.07 3'; l.tip.style.strokeDashoffset = .07 - d * 1.0; l.tip.style.opacity = d > .002 && d < .995 ? Math.min(1, d * 12, (1 - d) * 9) : 0;
     for (const e of [l.el, l.tip]) e.setAttribute('transform', `translate(${l.x} ${y})`);
   });
-}
+}; };
+const writeWord = makeWord(cut('#inside h2 path'), 1.7), writeLens = makeWord(cut('#lens path'), 2.1);
 /* ---------- frame ---------- */
-const FLY = .2162, HOLD = .0468; let cam_ = 0, raf = 0, prev = 0, sp = 0, plain = false;
+// The scroll has three parts: into the glasses, the design thinking map (thinking.js), then the projects.
+const FLY = .2162, HOLD = .0468, SPAN = 916, LAND = (FLY + HOLD + .04) * SPAN, IN = LAND + 80, MAP = 680, ALL = IN + MAP + (1 - FLY) * SPAN;
+const raw = p => (IN + MAP + (p - FLY) * SPAN) / ALL;   // place of a project in the whole scroll
+let work = 0; let cam_ = 0, raf = 0, prev = 0, sp = 0, plain = false;
 const target = () => { const r = track.getBoundingClientRect(); return clamp(-r.top / (r.height - vh)); };
 function frame(now) {
   raf = 0; const dt = Math.min(.05, (now - prev) / 1000 || .016); prev = now;
   const tp = plain ? 0 : target(); sp = Math.abs(tp - sp) < .00004 || calm ? tp : mix(sp, tp, 1 - Math.exp(-dt * 11));
-  const p = sp, f = clamp(p / FLY), z = Math.exp(Math.log(zEnd) * (f * f * (3 - 2 * f) * .35 + f * .65)), go = ss(0, .72, f);
+  const Y = sp * ALL, p = Math.min(Y, LAND) / SPAN, past = clamp((Y - LAND) / 80), w = work = Math.max(0, Y - IN - MAP) / SPAN, wp = FLY + w, f = clamp(p / FLY), z = Math.exp(Math.log(zEnd) * (f * f * (3 - 2 * f) * .35 + f * .65)), go = ss(0, .72, f);
   const lx = mix(L0[0], vw / 2, go), ly = mix(L0[1], vh / 2, go), k = k0 * z, offx = lx - cen[0] * k, offy = ly - cen[1] * k;
   const T = (now - t0) / 1000, hero = 1 - ss(.03, .3, f);
   mx = mix(mx, tmx, 1 - Math.exp(-dt * 5)); my = mix(my, tmy, 1 - Math.exp(-dt * 5)); allV = calm ? allT : mix(allV, allT, 1 - Math.exp(-dt * 2.6)); if (Math.abs(allV - allT) < .001) allV = allT;
@@ -131,8 +137,8 @@ function frame(now) {
   if (q && hero > 0) { const R = Math.min(vh * .135, vw * .17) , s = Q || q, d = Math.hypot(q[0] - s[0], q[1] - s[1]), nn = Math.min(14, 1 + Math.floor(d / (R * .22))); for (let i = 1; i <= nn; i++) stamp(mix(s[0], q[0], i / nn), mix(s[1], q[1], i / nn), R, .34); }
   Q = q; const out = plain ? 0 : ss(FLY + HOLD * .7, FLY + HOLD + .04, p); cv.style.opacity = 1 - out;
   const flat = f >= 1 && out >= 1;
-  if (gl && ready > 2) {
-    cv.style.visibility = 'visible';
+  if (gl && ready > 2) cv.style.visibility = flat ? 'hidden' : 'visible';
+  if (gl && ready > 2 && !flat) {
     gl.activeTexture(gl.TEXTURE3); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, tc);
     gl.uniform2f(U.res, vw, vh); gl.uniform2f(U.off, offx, offy); gl.uniform1f(U.k, k); gl.uniform1f(U.t, T % 1000); gl.uniform2f(U.mouse, mx, my); gl.uniform1f(U.par, (calm ? 0 : 17) * (1 - go));
     gl.uniform1f(U.portal, ss(.10, .46, f)); gl.uniform1f(U.full, ss(.86, .99, f)); gl.uniform1f(U.all, allV); gl.uniform1f(U.reveal, hero); gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -144,27 +150,34 @@ function frame(now) {
     // the floating card leaves with the picture: it slides past you as you move in
     { const e = $('#show'), ex = e.offsetLeft + e.offsetWidth / 2, ey = e.offsetTop + e.offsetHeight / 2, eo = 1 - ss(.10, .34, f); e.style.opacity = eo; e.style.visibility = eo ? 'visible' : 'hidden'; e.style.transform = `translate(${(ex - L0[0]) * (z - 1) + lx - L0[0]}px,${(ey - L0[1]) * (z - 1) + ly - L0[1]}px) scale(${Math.pow(z, .8)})`; }
     // projects: a tiny world in the lens first, then the room you are in
-    const s = z / zEnd, io = ss(.12, .34, f); inside.style.visibility = io ? 'visible' : 'hidden'; inside.style.opacity = io; inside.style.transform = f < 1 ? `translate(${lx - vw / 2}px,${ly - vh / 2}px) scale(${s})` : 'none'; inside.style.pointerEvents = f > .9 ? 'auto' : 'none';
-    const gap = 1050, cam = -1000 + ss(.55, 1, f) * 300 + clamp((p - FLY - HOLD) / (1 - FLY - HOLD)) * (gap * cards.length + 1230), tall = vw <= vh;
-    writeWord(f, p, dt, T);
+    const s = z / zEnd, io = w ? 1 : 0; inside.style.visibility = io ? 'visible' : 'hidden'; inside.style.opacity = io; inside.style.pointerEvents = io ? 'auto' : 'none';
+    // the words in the glass: written on the way in, then you pass through them and the map is there
+    { const e = $('#lens'), o = ss(.12, .34, f) * (1 - ss(.1, .62, past)); e.style.opacity = o; e.style.visibility = o ? 'visible' : 'hidden'; e.style.transform = f < 1 ? `translate(${lx - vw / 2}px,${ly - vh / 2}px) scale(${s})` : `scale(${1 + past * past * 3})`; if (o) writeLens(f > .6, p, dt, T); }
+    window.uxSync?.({ q: clamp((Y - IN) / MAP), come: past, leave: ss(0, .032, w) });
+    const gap = 1050, cam = -700 + clamp((wp - FLY - HOLD) / (1 - FLY - HOLD)) * (gap * cards.length + 1230), tall = vw <= vh;
+    writeWord(w > .012, wp, dt, T);
     title.style.transform = `translateZ(${cam + 500}px)`; title.style.opacity = 1 - ss(250, 760, cam + 500);
     cards.forEach((c, i) => {
       const zz = (cam_ = cam) - 1500 - i * gap, side = i % 2 ? 1 : -1, near = ss(-900, 300, zz), on = zz > -3600 && zz < 380;
       c.style.visibility = on && io ? 'visible' : 'hidden'; if (!on) return;
-      c.style.pointerEvents = p > FLY + HOLD + .029 && zz < 200 && zz > -2300 ? 'auto' : 'none'; const x = side * vw * (tall ? .04 : .17), y = tall ? side * vh * .17 : (i % 3 - 1) * vh * .06;
+      c.style.pointerEvents = wp > FLY + HOLD + .029 && zz < 200 && zz > -2300 ? 'auto' : 'none'; const x = side * vw * (tall ? .04 : .17), y = tall ? side * vh * .17 : (i % 3 - 1) * vh * .06;
       c.style.transform = `translate(-50%,-50%) translate3d(${x - mx * 18}px,${y - my * 12}px,${zz}px) rotateY(${-side * (tall ? 5 : 13) * (1 - near * .4)}deg)`;
-      c.style.opacity = ss(FLY + HOLD + .0144, FLY + HOLD + .054, p) * (tall ? ss(-1700, -1000, zz) : ss(-3000, -1500, zz)) * (1 - ss(60, 380, zz)); c.style.zIndex = 50 - i; if (touch) c.classList.toggle('on', zz > -420);
+      c.style.opacity = ss(FLY + HOLD + .0144, FLY + HOLD + .054, wp) * (tall ? ss(-1700, -1000, zz) : ss(-3000, -1500, zz)) * (1 - ss(60, 380, zz)); c.style.zIndex = 50 - i; if (touch) c.classList.toggle('on', zz > -420);
     });
   }
   const r = track.getBoundingClientRect(), seen = r.bottom > 0 && !document.hidden;
-  if (seen && (!flat || (!plain && cam_ < 300) || Math.abs(tp - sp) > 0 || Math.abs(tmx - mx) + Math.abs(tmy - my) > .002)) wake();
+  if (seen && (!flat || (!plain && w > 0 && cam_ < 300) || (!plain && !w && past < .7) || Math.abs(tp - sp) > 0 || Math.abs(tmx - mx) + Math.abs(tmy - my) > .002)) wake();
 }
 function wake() { if (!raf) raf = requestAnimationFrame(frame); }
-const goWork = e => { if (plain) return; e?.preventDefault(); const y = track.offsetTop + (track.offsetHeight - vh) * (FLY + HOLD * .6); scrollTo({ top: y, behavior: 'smooth' }); history.replaceState(null, '', '#work'); };
+// a long jump fades out and in, so nobody is thrown through everything in between
+const jumpTo = (r, hash) => { const y = track.offsetTop + (track.offsetHeight - vh) * r; history.replaceState(null, '', hash); if (Math.abs(y - scrollY) < vh * 1.5) return scrollTo({ top: y, behavior: 'smooth' }); stage.style.transition = 'opacity .22s'; stage.style.opacity = 0; setTimeout(() => { scrollTo({ top: y, behavior: 'instant' }); sp = target(); wake(); requestAnimationFrame(() => { stage.style.opacity = 1; }); }, 230); };
+const goWork = e => { if (plain) return; e?.preventDefault(); jumpTo(raw(FLY + HOLD * .9), '#work'); };
+const goMap = e => { if (plain) return; e?.preventDefault(); jumpTo((IN + MAP * .06) / ALL, '#thinking'); };
+document.querySelectorAll('a[href="#thinking"]').forEach(a => a.onclick = goMap);
 document.querySelectorAll('[data-go]').forEach(a => a.onclick = goWork);
 // keyboard: tabbing to a project brings it in front of you
 cards.forEach((c, i) => { c.addEventListener('focus', () => { if (!plain && c.matches(':focus-visible')) scrollTo({ top: track.offsetTop + (track.offsetHeight - vh) * at(i) }); }); });
-const at = i => FLY + HOLD + (1 - FLY - HOLD) * (1000 + 1500 + i * 1050 - 60 - 300) / (1050 * cards.length + 1230);
+const at = i => raw(FLY + HOLD + (1 - FLY - HOLD) * (1000 + 1500 + i * 1050 - 60 - 300) / (1050 * cards.length + 1230));
 
 const ok = setup(); plain = calm || !ok; root.classList.toggle('plain', plain);
 if (plain) inside.id = 'inside', $('#inside').insertAdjacentHTML('beforebegin', '<span id="work"></span>');
@@ -172,5 +185,6 @@ if (!ok) { const s = $('#still'); s.src = LAYERS.me; s.style.cssText = 'display:
 if (plain) { intro.style.cssText = 'top:auto;bottom:auto;'; const put = () => { intro.style.top = innerHeight - intro.offsetHeight - 40 + 'px'; flip.style.cssText = `top:${innerHeight - 90}px;bottom:auto`; }; put(); addEventListener('resize', put); }
 layout(); addEventListener('resize', layout); addEventListener('scroll', wake, { passive: true }); document.addEventListener('visibilitychange', wake); document.fonts?.ready.then(layout);
 if (location.hash === '#work' && !plain) goWork();
-window.__film = { at, FLY };
+if (location.hash === '#thinking' && !plain) goMap();
+window.__film = { at, FLY: FLY * SPAN / ALL, map: q => (IN + MAP * q) / ALL, raw };
 }
